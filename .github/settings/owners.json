@@ -1,0 +1,9 @@
+{
+  "$comment": "GitHub owner -> Slack ID (U... user, S... user group). Fill in to make pings real.",
+  "slack": {
+    "@your-org/core-team": "S0000CORE",
+    "@your-org/ops-team": "S0000OPS",
+    "@your-org/hw-team": "S0000HW",
+    "@your-org/infra": "S0000INFRA"
+  }
+}

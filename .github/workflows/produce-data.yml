@@ -1,0 +1,38 @@
+name: Produce CI Data
+
+on:
+  workflow_run:
+    workflows: ["Merge Gate"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        type: string
+        required: true
+      attempt:
+        type: string
+        default: "1"
+
+permissions:
+  contents: write # push to ci-data branch
+  actions: read
+
+concurrency:
+  group: produce-data
+  cancel-in-progress: false # never drop a run's data
+
+jobs:
+  produce:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
+      ATTEMPT: ${{ inputs.attempt || github.event.workflow_run.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download test reports from the source run
+        run: gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -p 'reports-*' -D artifacts || echo "no reports (run skipped tests)"
+      - name: ETL -> NDJSON
+        run: python3 infra/data_collection/collect.py --repo "$GITHUB_REPOSITORY" --run-id "$RUN_ID" --attempt "$ATTEMPT" --artifacts artifacts --out record.ndjson
+      - name: Publish to ci-data
+        run: bash infra/data_collection/publish.sh record.ndjson "$RUN_ID" "$ATTEMPT"

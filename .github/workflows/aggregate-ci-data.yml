@@ -1,0 +1,62 @@
+name: Aggregate CI Data
+
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Days to look back"
+        type: string
+        default: "14"
+      failures-to-elevate:
+        type: string
+        default: "5"
+      skip-slack:
+        type: boolean
+        default: false
+      file-issues:
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: aggregate-ci-data
+  cancel-in-progress: true
+
+jobs:
+  aggregate:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DAYS: ${{ inputs.days || '14' }}
+      ELEVATE: ${{ inputs.failures-to-elevate || '5' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out ci-data
+        run: |
+          if git ls-remote --exit-code --heads origin ci-data >/dev/null; then
+            git fetch -q --depth=1 origin ci-data && git worktree add -q ci-data FETCH_HEAD
+          else
+            echo "::notice::no ci-data branch yet"; mkdir -p ci-data/data/runs
+          fi
+      - name: Analyze
+        run: |
+          python3 infra/analysis/analyze.py --data ci-data/data/runs --days "$DAYS" --elevate "$ELEVATE" --out report
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-report
+          path: report.*
+      - name: File / update regression issues
+        if: github.event_name == 'schedule' || inputs.file-issues
+        run: python3 infra/analysis/file_issues.py --report report.json
+      - name: Slack digest
+        if: inputs.skip-slack != true
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 infra/analysis/notify.py --report report.json --elevate "$ELEVATE"

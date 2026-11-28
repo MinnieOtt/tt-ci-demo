@@ -1,0 +1,23 @@
+{
+  "$comment": "The only things /test may dispatch. LLM suggestions are intersected with this list; anything else is dropped and reported.",
+  "workflow": "merge-gate.yml",
+  "suites": [
+    "ci-tooling",
+    "unit-core",
+    "unit-ops",
+    "hw-sanity",
+    "hw-multichip"
+  ],
+  "hw": [
+    "cpu",
+    "n150",
+    "n300",
+    "llmbox",
+    "p150"
+  ],
+  "allowed_permissions": [
+    "admin",
+    "maintain",
+    "write"
+  ]
+}

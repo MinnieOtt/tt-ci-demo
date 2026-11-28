@@ -1,0 +1,11 @@
+# Last match wins (GitHub semantics). Used by infra/analysis for failure routing.
+*                    @your-org/maintainers
+/src/ttdemo/core.py  @your-org/core-team
+/tests/core/         @your-org/core-team
+/src/ttdemo/ops.py   @your-org/ops-team
+/tests/ops/          @your-org/ops-team
+/src/ttdemo/device.py @your-org/hw-team
+/tests/hw/           @your-org/hw-team
+/.github/            @your-org/infra
+/ci/                 @your-org/infra
+/infra/              @your-org/infra

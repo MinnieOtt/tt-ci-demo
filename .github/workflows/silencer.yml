@@ -1,0 +1,38 @@
+name: Silencer
+
+on:
+  schedule:
+    - cron: "41 6,18 * * *" # twice daily
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        type: boolean
+        default: true
+
+permissions:
+  contents: write # push silencer/* branches (branch protection keeps main untouchable)
+  pull-requests: write
+  actions: read
+
+concurrency:
+  group: silencer
+  cancel-in-progress: false
+
+jobs:
+  silence:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -e . pytest
+      - name: Scan logs and maybe propose a fix
+        env:
+          DRY: ${{ inputs.dry-run && '--dry-run' || '' }}
+        run: |
+          python infra/agents/silencer.py --repo "$GITHUB_REPOSITORY" $DRY
+          cat silencer-report.md >> "$GITHUB_STEP_SUMMARY"

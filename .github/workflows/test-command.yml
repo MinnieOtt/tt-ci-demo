@@ -1,0 +1,67 @@
+name: Test Command
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  actions: write # workflow_dispatch
+  pull-requests: write # comment back
+
+concurrency:
+  group: test-command-${{ github.event.issue.number }}
+  cancel-in-progress: false # one in-flight /test per PR; later ones queue
+
+jobs:
+  dispatch:
+    if: github.event.issue.pull_request && startsWith(github.event.comment.body, '/test')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.issue.number }}
+      ACTOR: ${{ github.event.comment.user.login }}
+    steps:
+      # Checkout the BASE branch: the command logic and allowlist come from trusted code, not the PR.
+      - uses: actions/checkout@v4
+
+      - name: Authorize commenter
+        run: |
+          perm=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" --jq .permission)
+          allowed=$(jq -r '.allowed_permissions | join(" ")' .github/settings/test-command-allowlist.json)
+          echo "actor=$ACTOR permission=$perm"
+          if [[ " $allowed " != *" $perm "* ]]; then
+            gh pr comment "$PR" --body "@$ACTOR \`/test\` needs one of: $allowed (you have: $perm)."
+            exit 1
+          fi
+
+      - name: Resolve PR head (refuse forks)
+        id: pr
+        run: |
+          gh pr view "$PR" --json headRefName,isCrossRepository,files > pr.json
+          if [ "$(jq -r .isCrossRepository pr.json)" = "true" ]; then
+            gh pr comment "$PR" --body "\`/test\` doesn't dispatch for fork PRs (self-hosted hardware safety). A maintainer can push the branch to this repo."
+            exit 1
+          fi
+          echo "ref=$(jq -r .headRefName pr.json)" >> "$GITHUB_OUTPUT"
+          jq -r '.files[].path' pr.json > changed_files.txt
+
+      - name: Parse command (LLM optional, allowlist enforced)
+        id: cmd
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python3 infra/agents/test_command.py
+
+      - name: Dispatch Merge Gate
+        env:
+          REF: ${{ steps.pr.outputs.ref }}
+          SUITES: ${{ steps.cmd.outputs.suites }}
+          HW: ${{ steps.cmd.outputs.hw }}
+          FULL: ${{ steps.cmd.outputs.full }}
+          SUMMARY: ${{ steps.cmd.outputs.summary }}
+        run: |
+          gh workflow run merge-gate.yml --ref "$REF" -f suites="$SUITES" -f hw="$HW" -f full="$FULL" -f pr="$PR"
+          sleep 5
+          url=$(gh run list --workflow merge-gate.yml --branch "$REF" --event workflow_dispatch --limit 1 --json url --jq '.[0].url')
+          gh pr comment "$PR" --body "$SUMMARY"$'\n\n'"Run: $url"

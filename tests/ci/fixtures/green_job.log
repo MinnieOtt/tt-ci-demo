@@ -1,0 +1,9 @@
+2026-11-27T10:00:01.0000000Z ...ss..                                                                  [100%]
+2026-11-27T10:00:01.0000000Z =============================== warnings summary ===============================
+2026-11-27T10:00:01.0000000Z tests/ops/test_ops.py::test_matmul_identity
+2026-11-27T10:00:01.0000000Z tests/ops/test_ops.py::test_matmul_pcc
+2026-11-27T10:00:01.0000000Z   /home/claude/tt-ci-demo/src/ttdemo/ops.py:6: DeprecationWarning: legacy_tile_layout() is deprecated; use tile_layout(rows, cols)
+2026-11-27T10:00:01.0000000Z     legacy_tile_layout((len(a), len(b[0])))
+2026-11-27T10:00:01.0000000Z 
+2026-11-27T10:00:01.0000000Z -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2026-11-27T10:00:01.0000000Z 5 passed, 2 skipped, 2 warnings in 0.01s

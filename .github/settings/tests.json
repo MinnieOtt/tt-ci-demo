@@ -1,0 +1,67 @@
+{
+  "$comment": "Test matrix as data (tt-mlir pattern). Array values in runs-on/image fan a row out. 'if' names change flags from find-changes; nightly/full runs ignore it.",
+  "tests": [
+    {
+      "name": "ci-tooling",
+      "runs-on": "cpu",
+      "image": "py312",
+      "script": "pytest.sh",
+      "args": "tests/ci",
+      "if": [
+        "ci"
+      ]
+    },
+    {
+      "name": "unit-core",
+      "runs-on": "cpu",
+      "image": "py312",
+      "script": "pytest.sh",
+      "args": "tests/core",
+      "if": [
+        "core"
+      ]
+    },
+    {
+      "name": "unit-ops",
+      "runs-on": "cpu",
+      "image": "py312",
+      "script": "pytest.sh",
+      "args": "tests/ops",
+      "if": [
+        "ops",
+        "core"
+      ]
+    },
+    {
+      "name": "hw-sanity",
+      "runs-on": [
+        "n150",
+        "n300",
+        "p150"
+      ],
+      "image": "py312",
+      "script": "pytest.sh",
+      "args": "tests/hw",
+      "if": [
+        "core",
+        "ops",
+        "hw"
+      ]
+    },
+    {
+      "name": "hw-multichip",
+      "runs-on": [
+        "llmbox"
+      ],
+      "image": [
+        "py312",
+        "py311"
+      ],
+      "script": "pytest.sh",
+      "args": "tests/hw -k multichip",
+      "if": [
+        "hw"
+      ]
+    }
+  ]
+}

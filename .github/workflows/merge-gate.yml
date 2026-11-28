@@ -1,0 +1,160 @@
+name: Merge Gate
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  merge_group:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 9 * * *" # nightly: full matrix, ignores change gating
+  workflow_dispatch:
+    inputs:
+      suites:
+        description: "Comma list of suites (bypasses change gating)"
+        type: string
+        default: ""
+      hw:
+        description: "Comma list of hardware labels"
+        type: string
+        default: ""
+      full:
+        description: "Run everything"
+        type: boolean
+        default: false
+      pr:
+        description: "PR number (set by /test for reporting)"
+        type: string
+        default: ""
+
+concurrency:
+  # one in-flight run per PR / merge-queue ref; main runs are never cancelled (they seed ccache + durations)
+  group: merge-gate-${{ github.event.pull_request.number || inputs.pr || github.ref }}-${{ github.ref == 'refs/heads/main' && github.run_id || 'x' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  find-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.filter.outputs.changes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            core:
+              - 'src/ttdemo/core.py'
+              - 'tests/core/**'
+            ops:
+              - 'src/ttdemo/ops.py'
+              - 'tests/ops/**'
+            hw:
+              - 'src/ttdemo/device.py'
+              - 'tests/hw/**'
+            ci:
+              - '.github/**'
+              - 'ci/**'
+              - 'pyproject.toml'
+
+  prepare:
+    needs: find-changes
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      empty: ${{ steps.matrix.outputs.empty }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch test durations from latest main run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=test-durations&per_page=1" \
+                 --jq '.artifacts[0].id // empty' 2>/dev/null || true)
+          if [ -n "$id" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > d.zip && unzip -oq d.zip -d durations || true
+          fi
+          ls durations 2>/dev/null || echo "no durations yet; using defaults"
+      - name: Build batched matrix
+        id: matrix
+        env:
+          CHANGES: ${{ needs.find-changes.outputs.changes || '[]' }}
+          # CI/infra edits run the full matrix: a workflow change can break any job
+          FULL: ${{ github.event_name == 'schedule' || inputs.full == true || contains(needs.find-changes.outputs.changes, '"ci"') }}
+          SUITES: ${{ inputs.suites }}
+          HW: ${{ inputs.hw }}
+        run: |
+          args=(--durations durations/durations.json --changes "$CHANGES" --suites "$SUITES" --hw "$HW")
+          if [ "$FULL" = "true" ]; then args+=(--full); fi
+          m=$(python3 ci/prepare_matrix.py "${args[@]}")
+          echo "matrix=$m" >> "$GITHUB_OUTPUT"
+          echo "empty=$(jq '.include | length == 0' <<<"$m")" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Matrix (changes: $CHANGES, full: $FULL)"
+            echo "| job | runner | est | tests |"; echo "|---|---|---|---|"
+            jq -r '.include[] | "| \(.name) | \(.runner) | \(.est_seconds)s | \(.tests | fromjson | map(.id) | join("<br>")) |"' <<<"$m"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  run-tests:
+    needs: prepare
+    if: needs.prepare.outputs.empty == 'false'
+    name: test ${{ matrix.name }}
+    strategy:
+      fail-fast: false # never hide signal from other hardware
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 30
+    env:
+      RUNS_ON: ${{ matrix.hw }}
+      IMAGE_NAME: ${{ matrix.image }}
+      TT_SIM: ${{ matrix.sim && '1' || '0' }}
+      TT_CHIPS: ${{ matrix.chips }}
+      BATCH_TESTS: ${{ matrix.tests }}
+      JOB_NAME: ${{ matrix.name }}
+      TT_DEMO_FLAKY: ${{ vars.TT_DEMO_FLAKY || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q -e . pytest
+      - run: python ci/run_batch.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports-${{ strategy.job-index }}
+          path: reports/
+          retention-days: 14
+
+  record-durations:
+    needs: run-tests
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: reports-*
+          merge-multiple: true
+          path: reports
+      - run: jq -s 'add' reports/durations-*.json > durations.json && cat durations.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-durations
+          path: durations.json
+          retention-days: 30
+
+  # Single required status check for branch protection / merge queue.
+  gate:
+    needs: [prepare, run-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          PREPARE: ${{ needs.prepare.result }}
+          TESTS: ${{ needs.run-tests.result }}
+        run: |
+          echo "prepare=$PREPARE tests=$TESTS"
+          [ "$PREPARE" = "success" ] || exit 1
+          case "$TESTS" in success|skipped) exit 0 ;; *) exit 1 ;; esac

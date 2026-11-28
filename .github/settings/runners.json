@@ -1,0 +1,14 @@
+{
+  "$comment": "Logical hardware label -> real runs-on. In the demo every TT label maps to GitHub-hosted Ubuntu and sets TT_SIM=1. To go real, point a label at a self-hosted runner group, e.g. [\"self-hosted\", \"n150\"].",
+  "labels": {
+    "cpu":    {"runs-on": "ubuntu-latest", "sim": false},
+    "n150":   {"runs-on": "ubuntu-latest", "sim": true, "chips": 1, "arch": "wormhole"},
+    "n300":   {"runs-on": "ubuntu-latest", "sim": true, "chips": 2, "arch": "wormhole"},
+    "llmbox": {"runs-on": "ubuntu-latest", "sim": true, "chips": 8, "arch": "wormhole"},
+    "p150":   {"runs-on": "ubuntu-latest", "sim": true, "chips": 1, "arch": "blackhole"}
+  },
+  "images": {
+    "py312": "python:3.12-slim",
+    "py311": "python:3.11-slim"
+  }
+}

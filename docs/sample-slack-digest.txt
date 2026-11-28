@@ -1,0 +1,6 @@
+*CI digest* · main 🔴 red · success 57.4% · queue p90 1790.8s
+• *Regression* `unit-ops[cpu,py312]::tests.ops.test_ops::test_matmul_pcc` red 8 runs, window `972a67c4..fc074d50` → <!subteam^S0000OPS>
+• *infra* `RuntimeError: Device timeout on chip N after N` · 22 runs · 4 tests → <!subteam^S0000HW>
+• *infra* `AssertionError: eth link training timeout on chip N` · 12 runs · 1 tests → <!subteam^S0000HW>
+• *product* `AssertionError: PCC N < N (out tensor at 0x?)` · 8 runs · 1 tests → <!subteam^S0000OPS>
+• *Flaky:* `hw-sanity[n300,py312]::tests.hw.test_device::test_eth_link_training` (15%), `hw-multichip[llmbox,py311]::tests.hw.test_device::test_multichip_allreduce` (15%), `hw-multichip[llmbox,py311]::tests.hw.test_device::test_device_opens` (15%)

@@ -2,6 +2,7 @@ from .core import legacy_tile_layout
 
 
 def matmul(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
+    """Naive reference matmul; device kernels are validated against this via PCC."""
     # Seeded noise for the Silencer demo: every call emits a DeprecationWarning.
     legacy_tile_layout((len(a), len(b[0])))
     return [[sum(x * y for x, y in zip(row, col)) for col in zip(*b)] for row in a]

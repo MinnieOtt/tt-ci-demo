@@ -53,7 +53,7 @@ Sample outputs: [`docs/sample-report.md`](docs/sample-report.md) · [`docs/sampl
 1. Push this repo to GitHub. Enable **merge queue** on `main`; the only required check is `gate`.
 2. Settings → Actions → General → Workflow permissions: **read and write**, and allow Actions to create PRs (Silencer).
 3. Optional secrets: `ANTHROPIC_API_KEY` (`/test auto`, Silencer patches) and `SLACK_WEBHOOK_URL`. Optional variable: `ANTHROPIC_MODEL`.
-4. Optional repo variable `TT_DEMO_FLAKY=1` turns on the intentionally flaky hardware test so real runs give the aggregator something to find.
+4. Optional repo variable `TT_DEMO_FLAKY=1` turns on the intentionally flaky hardware test on **main pushes and nightly only**, so the aggregator gets real flake history without blocking PRs (effectively a quarantine).
 5. Fill `.github/settings/owners.json` with Slack IDs and replace `@your-org/*` in `CODEOWNERS`.
 6. Real hardware: register self-hosted runners with labels, then in `runners.json` set e.g.
    `"n150": {"runs-on": ["self-hosted", "n150"], "sim": false}`. **Don't do this on a public repo**

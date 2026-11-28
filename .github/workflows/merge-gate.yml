@@ -91,8 +91,15 @@ jobs:
           args=(--durations durations/durations.json --changes "$CHANGES" --suites "$SUITES" --hw "$HW")
           if [ "$FULL" = "true" ]; then args+=(--full); fi
           m=$(python3 ci/prepare_matrix.py "${args[@]}")
+          empty=$(jq '.include | length == 0' <<<"$m")
+          # Change-gated runs may legitimately select nothing (docs-only PR).
+          # An explicit request (suites/hw) that selects nothing is a mistake: fail, don't go green.
+          if [ "$empty" = "true" ] && { [ -n "$SUITES" ] || [ -n "$HW" ]; }; then
+            echo "::error title=Empty selection::suites='$SUITES' hw='$HW' matched no tests in tests.json"
+            exit 1
+          fi
           echo "matrix=$m" >> "$GITHUB_OUTPUT"
-          echo "empty=$(jq '.include | length == 0' <<<"$m")" >> "$GITHUB_OUTPUT"
+          echo "empty=$empty" >> "$GITHUB_OUTPUT"
           {
             echo "### Matrix (changes: $CHANGES, full: $FULL)"
             echo "| job | runner | est | tests |"; echo "|---|---|---|---|"
@@ -116,7 +123,9 @@ jobs:
       TT_CHIPS: ${{ matrix.chips }}
       BATCH_TESTS: ${{ matrix.tests }}
       JOB_NAME: ${{ matrix.name }}
-      TT_DEMO_FLAKY: ${{ vars.TT_DEMO_FLAKY || '0' }}
+      # Demo flake runs only on main pushes + nightly: it feeds the report's flake history
+      # without blocking PRs or /test runs (the same effect as quarantining a known flake).
+      TT_DEMO_FLAKY: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && vars.TT_DEMO_FLAKY || '0' }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q -e . pytest

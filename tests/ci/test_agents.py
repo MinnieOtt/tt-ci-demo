@@ -24,6 +24,19 @@ def test_command_parsing(body, suites, hw, full):
     assert (r["suites"], r["hw"], r["full"]) == (suites, hw, full)
 
 
+def test_empty_selection_is_refused_not_dispatched():
+    # Regression: "/test unit-ops hw=n150" dispatched a run with zero tests that went green.
+    r = test_command.resolve(test_command.parse("/test unit-ops hw=n150,gpu9"), ALLOW, [], TESTS)
+    assert r["dispatch"] == "false"
+    assert "not dispatched" in r["summary"] and "`unit-ops` runs on cpu" in r["summary"]
+    assert "gpu9" in r["summary"]
+
+
+def test_valid_selection_shows_plan():
+    r = test_command.resolve(test_command.parse("/test hw-sanity hw=n150"), ALLOW, [], TESTS)
+    assert r["dispatch"] == "true" and "`hw-sanity[n150,py312]`" in r["summary"]
+
+
 def test_command_rejects_non_allowlisted_and_injection():
     r = test_command.resolve(test_command.parse("/test deploy-prod hw=gpu9 $(curl)"), ALLOW, [], TESTS)
     assert r["suites"] == "" and r["hw"] == ""

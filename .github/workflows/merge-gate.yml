@@ -91,8 +91,15 @@ jobs:
           args=(--durations durations/durations.json --changes "$CHANGES" --suites "$SUITES" --hw "$HW")
           if [ "$FULL" = "true" ]; then args+=(--full); fi
           m=$(python3 ci/prepare_matrix.py "${args[@]}")
+          empty=$(jq '.include | length == 0' <<<"$m")
+          # Change-gated runs may legitimately select nothing (docs-only PR).
+          # An explicit request (suites/hw) that selects nothing is a mistake: fail, don't go green.
+          if [ "$empty" = "true" ] && { [ -n "$SUITES" ] || [ -n "$HW" ]; }; then
+            echo "::error title=Empty selection::suites='$SUITES' hw='$HW' matched no tests in tests.json"
+            exit 1
+          fi
           echo "matrix=$m" >> "$GITHUB_OUTPUT"
-          echo "empty=$(jq '.include | length == 0' <<<"$m")" >> "$GITHUB_OUTPUT"
+          echo "empty=$empty" >> "$GITHUB_OUTPUT"
           {
             echo "### Matrix (changes: $CHANGES, full: $FULL)"
             echo "| job | runner | est | tests |"; echo "|---|---|---|---|"

@@ -123,7 +123,9 @@ jobs:
       TT_CHIPS: ${{ matrix.chips }}
       BATCH_TESTS: ${{ matrix.tests }}
       JOB_NAME: ${{ matrix.name }}
-      TT_DEMO_FLAKY: ${{ vars.TT_DEMO_FLAKY || '0' }}
+      # Demo flake runs only on main pushes + nightly: it feeds the report's flake history
+      # without blocking PRs or /test runs (the same effect as quarantining a known flake).
+      TT_DEMO_FLAKY: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && vars.TT_DEMO_FLAKY || '0' }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q -e . pytest

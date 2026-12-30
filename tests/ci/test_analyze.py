@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import analyze
+import collect
+import pytest
 
 ROOT = Path(__file__).parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -64,3 +66,38 @@ def test_health_reports_red_main_and_scarce_hardware(tmp_path):
     h = _seeded(tmp_path)["health"]
     assert h["main_currently_red"] is True
     assert h["queue_s_p90_by_hw"]["llmbox"] > 10 * h["queue_s_p90_by_hw"]["cpu"]
+
+
+def _main_history(*runs):
+    """runs: (sha, status) on main, one per day."""
+    tid = "hw-sanity[p150,py312]::tests.hw.test_device::test_eth_link_training"
+    tests = [{
+        "test_id": tid, "sha": sha, "status": status, "branch": "main", "event": "schedule", "attempt": 1,
+        "ts": f"2026-12-{day:02d}T18:00:00Z", "hw": "p150", "file": "tests/hw/test_device.py",
+        "message": "AssertionError: eth link training timeout on chip 1" if status == "fail" else None, "text": None,
+    } for day, (sha, status) in enumerate(runs, 1)]
+    hist = analyze.main_history(tests)
+    regs = analyze.find_regressions(hist, min_streak=2)
+    return regs, analyze.find_flaky(hist, tests, {r["test_id"] for r in regs}, min_flips=3)
+
+
+def test_fail_streak_on_unchanged_sha_is_flaky_not_regression():
+    # Issue #3: nightlies re-ran one commit; pass, fail, fail was filed with bisect window sha..sha.
+    regs, [flake] = _main_history(("a", "pass"), ("a", "fail"), ("a", "fail"))
+    assert regs == []
+    assert flake["same_sha_mixed"] == 1 and flake["cause"] == "infra"
+
+
+def test_fail_streak_starting_at_new_sha_is_still_a_regression():
+    [reg], flaky = _main_history(("a", "pass"), ("b", "fail"), ("b", "fail"))
+    assert (reg["last_good_sha"], reg["first_bad_sha"]) == ("a", "b")
+    assert flaky == []
+
+
+@pytest.mark.parametrize("classname, expected", [
+    ("tests.hw.test_device", "tests/hw/test_device.py"),
+    ("tests.core.test_core.TestLayout", "tests/core/test_core.py"),
+    ("tests.hw", None),
+])
+def test_file_from_classname_skips_tests_package_dir(classname, expected):
+    assert collect.file_from_classname(classname) == expected

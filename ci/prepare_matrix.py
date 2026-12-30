@@ -102,7 +102,7 @@ def main(argv=None):
     p.add_argument("--runners", default=".github/settings/runners.json")
     p.add_argument("--durations", default="", help="JSON {test_id: seconds}; missing is fine")
     p.add_argument("--changes", default="[]", help="JSON list of change flags from paths-filter")
-    p.add_argument("--full", action="store_true", help="nightly/manual: ignore 'if' gating")
+    p.add_argument("--full", action="store_true", help="manual or CI change: ignore 'if' gating")
     p.add_argument("--suites", default="", help="comma list; restricts and bypasses gating")
     p.add_argument("--hw", default="", help="comma list of hardware labels")
     p.add_argument("--target-batch-seconds", type=float, default=600)

@@ -8,7 +8,7 @@ Real TT hardware is replaced by **logical runner labels** (`n150`, `n300`, `llmb
 GitHub-hosted runners in `runners.json`. Changing one line points a label at a self-hosted pool.
 
 ```
- PR / merge queue / push / nightly / "/test"
+ PR / merge queue / push / manual / "/test"
         │
         ▼
  ┌─ Merge Gate ───────────────────────────────────────────────────────────┐
@@ -53,7 +53,7 @@ Sample outputs: [`docs/sample-report.md`](docs/sample-report.md) · [`docs/sampl
 1. Push this repo to GitHub. Enable **merge queue** on `main`; the only required check is `gate`.
 2. Settings → Actions → General → Workflow permissions: **read and write**, and allow Actions to create PRs (Silencer).
 3. Optional secrets: `ANTHROPIC_API_KEY` (`/test auto`, Silencer patches) and `SLACK_WEBHOOK_URL`. Optional variable: `ANTHROPIC_MODEL`.
-4. Optional repo variable `TT_DEMO_FLAKY=1` turns on the intentionally flaky hardware test on **main pushes and nightly only**, so the aggregator gets real flake history without blocking PRs (effectively a quarantine).
+4. Optional repo variable `TT_DEMO_FLAKY=1` turns on the intentionally flaky hardware test on **main pushes only**, so the aggregator gets real flake history without blocking PRs (effectively a quarantine).
 5. Fill `.github/settings/owners.json` with Slack IDs and replace `@your-org/*` in `CODEOWNERS`.
 6. Real hardware: register self-hosted runners with labels, then in `runners.json` set e.g.
    `"n150": {"runs-on": ["self-hosted", "n150"], "sim": false}`. **Don't do this on a public repo**
@@ -66,7 +66,7 @@ Sample outputs: [`docs/sample-report.md`](docs/sample-report.md) · [`docs/sampl
 | `.github/settings/tests.json` | test matrix as data; arrays fan out; `if` = change flags | tt-mlir `.github/settings/tests.json` |
 | `.github/settings/runners.json` | logical HW label → runner + container | tt-metal `sku-config.yaml` |
 | `ci/prepare_matrix.py` | expand, dedupe, gate, **LPT bin-pack by recorded duration** (pays ~4 min setup once per batch, not per test) | tt-mlir `prepare-run` |
-| `.github/workflows/merge-gate.yml` | PR / merge_group / push / nightly / dispatch; never cancels main; `fail-fast: false` | tt-metal `merge-gate.yaml` |
+| `.github/workflows/merge-gate.yml` | PR / merge_group / push / dispatch; never cancels main; `fail-fast: false` | tt-metal `merge-gate.yaml` |
 | `infra/data_collection/collect.py` | run + jobs + JUnit → NDJSON (queue time, duration, per-test status) | `infra/data_collection/cicd.py` |
 | `.github/workflows/produce-data.yml` | `workflow_run` trigger → ETL → `ci-data` branch | `_produce-data.yaml` |
 | `infra/analysis/analyze.py` | signature normalization, clustering, infra/product split, flakes, regressions + bisect window, CODEOWNERS routing, health KPIs | `aggregate-workflow-data`, `regression-analysis`, `grouping-ci-failures`, `codeowners-group-analysis` |

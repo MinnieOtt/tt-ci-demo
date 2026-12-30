@@ -1,5 +1,5 @@
 {
-  "$comment": "Test matrix as data (tt-mlir pattern). Array values in runs-on/image fan a row out. 'if' names change flags from find-changes; nightly/full runs ignore it.",
+  "$comment": "Test matrix as data (tt-mlir pattern). Array values in runs-on/image fan a row out. 'if' names change flags from find-changes; full runs ignore it.",
   "tests": [
     {
       "name": "ci-tooling",

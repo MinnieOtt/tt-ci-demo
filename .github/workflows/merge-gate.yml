@@ -6,8 +6,6 @@ on:
   merge_group:
   push:
     branches: [main]
-  schedule:
-    - cron: "17 9 * * *" # nightly: full matrix, ignores change gating
   workflow_dispatch:
     inputs:
       suites:
@@ -84,7 +82,7 @@ jobs:
         env:
           CHANGES: ${{ needs.find-changes.outputs.changes || '[]' }}
           # CI/infra edits run the full matrix: a workflow change can break any job
-          FULL: ${{ github.event_name == 'schedule' || inputs.full == true || contains(needs.find-changes.outputs.changes, '"ci"') }}
+          FULL: ${{ inputs.full == true || contains(needs.find-changes.outputs.changes, '"ci"') }}
           SUITES: ${{ inputs.suites }}
           HW: ${{ inputs.hw }}
         run: |
@@ -123,9 +121,9 @@ jobs:
       TT_CHIPS: ${{ matrix.chips }}
       BATCH_TESTS: ${{ matrix.tests }}
       JOB_NAME: ${{ matrix.name }}
-      # Demo flake runs only on main pushes + nightly: it feeds the report's flake history
+      # Demo flake runs only on main pushes: it feeds the report's flake history
       # without blocking PRs or /test runs (the same effect as quarantining a known flake).
-      TT_DEMO_FLAKY: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && vars.TT_DEMO_FLAKY || '0' }}
+      TT_DEMO_FLAKY: ${{ github.event_name == 'push' && vars.TT_DEMO_FLAKY || '0' }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q -e . pytest

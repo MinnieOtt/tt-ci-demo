@@ -59,6 +59,8 @@ jobs:
             ci:
               - '.github/**'
               - 'ci/**'
+              - 'infra/**'
+              - 'tests/ci/**'
               - 'pyproject.toml'
 
   prepare:
@@ -139,7 +141,8 @@ jobs:
 
   record-durations:
     needs: run-tests
-    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # skipped run-tests (e.g. docs-only merge) uploads no durations to record
+    if: always() && needs.run-tests.result != 'skipped' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

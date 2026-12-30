@@ -64,7 +64,7 @@ def file_from_classname(classname: str) -> str | None:
     """pytest xunit2 omits file=; recover tests/core/test_x.py from tests.core.test_x[.Class]."""
     parts = classname.split(".")
     for i, p in enumerate(parts):
-        if p.startswith("test"):
+        if p.startswith("test_"):  # not the "tests" package dir
             return "/".join(parts[: i + 1]) + ".py"
     return None
 

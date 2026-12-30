@@ -5,7 +5,8 @@ Outputs report.json (machine) + report.md (human / Slack / step summary).
 
   clusters     failures grouped by normalized signature (one root cause, many tests)
   regressions  tests green on main, then red for >= N consecutive main runs;
-               reports last-good / first-bad SHA (the bisect window)
+               reports last-good / first-bad SHA (the bisect window);
+               a flip on an unchanged SHA is a flake, not a regression
   flaky        tests that flip pass/fail on main without a sustained streak,
                or pass and fail on the same SHA
   health       main success rate, time-to-green, queue + duration p50/p90
@@ -156,6 +157,9 @@ def find_regressions(hist, min_streak: int):
         if streak >= min_streak and streak < len(h):
             first_bad = h[-streak]
             last_good = h[-streak - 1]
+            if last_good[1] == first_bad[1]:
+                # Same commit passed and failed: nothing to bisect. find_flaky reports it (same_sha_mixed).
+                continue
             out.append({
                 "test_id": tid,
                 "streak": streak,
